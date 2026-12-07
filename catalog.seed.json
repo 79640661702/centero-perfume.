@@ -1,0 +1,11 @@
+[
+  {"id":1,"name":"Louis Vuitton Imagination","category":"Мужские","price":150,"note":"Цена за 1 мл · выберите объём","active":true},
+  {"id":2,"name":"Bvlgari Tyger","category":"Мужские","price":150,"note":"Цена за 1 мл · выберите объём","active":true},
+  {"id":3,"name":"Tilia","category":"Женские","price":150,"note":"Цена за 1 мл · выберите объём","active":true},
+  {"id":4,"name":"Givaudan Ultra Nale","category":"Мужские","price":150,"note":"Цена за 1 мл · выберите объём","active":true},
+  {"id":5,"name":"Carolina Herrera 212 Men","category":"Мужские","price":150,"note":"Цена за 1 мл · выберите объём","active":true},
+  {"id":6,"name":"Amouage Guidance","category":"Женские","price":150,"note":"Цена за 1 мл · выберите объём","active":true},
+  {"id":7,"name":"Tom Ford Ombré Leather","category":"Унисекс","price":150,"note":"Цена за 1 мл · выберите объём","active":true},
+  {"id":8,"name":"Balmain Rouge","category":"Женские","price":150,"note":"Цена за 1 мл · выберите объём","active":true},
+  {"id":9,"name":"Kilian Good Girl","category":"Женские","price":150,"note":"Цена за 1 мл · выберите объём","active":true}
+]
