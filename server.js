@@ -19,7 +19,7 @@ const pool = new Pool({ connectionString: process.env.DATABASE_URL,
   ssl: process.env.DATABASE_SSL === 'true' ? { rejectUnauthorized: false } : undefined,
   max: 10, idleTimeoutMillis: 30000, connectionTimeoutMillis: 10000 });
 const PORT = Number(process.env.PORT || 3000);
-const publicDir = path.join(__dirname, 'public');
+const publicDir = __dirname;
 app.disable('x-powered-by');
 app.set('trust proxy', 1);
 app.use(helmet({ contentSecurityPolicy: false, crossOriginEmbedderPolicy: false }));
