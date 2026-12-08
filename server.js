@@ -23,7 +23,7 @@ const publicDir = __dirname;
 app.disable('x-powered-by');
 app.set('trust proxy', 1);
 app.use(helmet({ contentSecurityPolicy: false, crossOriginEmbedderPolicy: false }));
-app.use(express.json({ limit: '1mb' }));
+app.use(express.json({ limit: '4mb' }));
 app.use(express.urlencoded({ extended: false, limit: '20kb' }));
 app.use(express.static(publicDir, { etag: true, maxAge: '1h' }));
 const limiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 100, standardHeaders: 'draft-7', legacyHeaders: false });
@@ -37,10 +37,13 @@ const clean = v => String(v ?? '').trim();
 const validPhone = v => clean(v).replace(/\D/g,'').length >= 7 && clean(v).replace(/\D/g,'').length <= 15;
 
 async function init(){
-  await pool.query(`CREATE TABLE IF NOT EXISTS products (
-    id INTEGER PRIMARY KEY, name TEXT NOT NULL, category TEXT NOT NULL CHECK(category IN ('Мужские','Женские','Унисекс')),
-    price NUMERIC(10,2) NOT NULL CHECK(price >= 0), note TEXT NOT NULL DEFAULT '', active BOOLEAN NOT NULL DEFAULT TRUE,
+  await pool.query(`CREATE SEQUENCE IF NOT EXISTS products_id_seq;
+  CREATE TABLE IF NOT EXISTS products (
+    id INTEGER PRIMARY KEY DEFAULT nextval('products_id_seq'), name TEXT NOT NULL, category TEXT NOT NULL CHECK(category IN ('Мужские','Женские','Унисекс')),
+    price NUMERIC(10,2) NOT NULL CHECK(price >= 0), note TEXT NOT NULL DEFAULT '', image TEXT NOT NULL DEFAULT '', active BOOLEAN NOT NULL DEFAULT TRUE,
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW());
+  ALTER TABLE products ADD COLUMN IF NOT EXISTS image TEXT NOT NULL DEFAULT '';
+  ALTER TABLE products ALTER COLUMN id SET DEFAULT nextval('products_id_seq');
   CREATE TABLE IF NOT EXISTS orders (
     id BIGSERIAL PRIMARY KEY, order_code TEXT UNIQUE NOT NULL, customer_name TEXT NOT NULL, phone TEXT NOT NULL,
     delivery_method TEXT NOT NULL, address TEXT NOT NULL DEFAULT '', comment TEXT NOT NULL DEFAULT '',
@@ -57,6 +60,7 @@ async function init(){
     const seed = JSON.parse(fs.readFileSync(path.join(__dirname,'catalog.seed.json'),'utf8'));
     for (const p of seed) await pool.query('INSERT INTO products(id,name,category,price,note,active) VALUES($1,$2,$3,$4,$5,$6) ON CONFLICT(id) DO NOTHING',[p.id,p.name,p.category,p.price,p.note,p.active]);
   }
+  await pool.query("SELECT setval('products_id_seq', GREATEST((SELECT last_value FROM products_id_seq), COALESCE((SELECT MAX(id) FROM products),0)+1), false)");
 }
 function setSessionCookie(res, token){
   const secure = process.env.NODE_ENV === 'production';
@@ -74,7 +78,7 @@ async function adminOnly(req,res,next){
 // Tiny cookie parser; no third-party cookie dependency required.
 app.use((req,res,next)=>{ req.cookies={}; for(const part of (req.headers.cookie||'').split(';')){const i=part.indexOf('=');if(i>0)req.cookies[part.slice(0,i).trim()]=decodeURIComponent(part.slice(i+1).trim());} next(); });
 app.get('/api/health', async(req,res)=>{try{await pool.query('SELECT 1');res.json({ok:true,service:'CENTERO PERFUME API'});}catch(e){res.status(503).json({ok:false});}});
-app.get('/api/products', async(req,res,next)=>{try{const r=await pool.query('SELECT id,name,category,price,note FROM products WHERE active=TRUE ORDER BY id');res.json(r.rows);}catch(e){next(e);}});
+app.get('/api/products', async(req,res,next)=>{try{const r=await pool.query('SELECT id,name,category,price,note,image FROM products WHERE active=TRUE ORDER BY id');res.json(r.rows);}catch(e){next(e);}});
 app.post('/api/orders', async(req,res,next)=>{
  try{
   const name=clean(req.body.name), phone=clean(req.body.phone), method=clean(req.body.deliveryMethod), address=clean(req.body.address), comment=clean(req.body.comment);
@@ -95,6 +99,13 @@ app.get('/api/admin/summary',adminOnly,async(req,res,next)=>{try{const [orders,p
 app.get('/api/admin/orders',adminOnly,async(req,res,next)=>{try{const r=await pool.query('SELECT id,order_code,customer_name,phone,delivery_method,address,comment,items,total,status,payment_status,created_at FROM orders ORDER BY created_at DESC LIMIT 300');res.json(r.rows);}catch(e){next(e);}});
 app.patch('/api/admin/orders/:id',adminOnly,async(req,res,next)=>{try{const status=clean(req.body.status),payment=clean(req.body.payment_status);if(!['new','confirmed','processing','shipped','completed','cancelled'].includes(status)||!['unpaid','paid','refunded'].includes(payment))return res.status(400).json({error:'Недопустимый статус.'});await pool.query('UPDATE orders SET status=$1,payment_status=$2 WHERE id=$3',[status,payment,Number(req.params.id)]);res.json({ok:true});}catch(e){next(e);}});
 app.get('/api/admin/products',adminOnly,async(req,res,next)=>{try{const r=await pool.query('SELECT * FROM products ORDER BY id');res.json(r.rows);}catch(e){next(e);}});
+app.post('/api/admin/products',adminOnly,async(req,res,next)=>{try{
+  const name=clean(req.body.name),category=clean(req.body.category),price=Number(req.body.price),note=clean(req.body.note),image=clean(req.body.image);
+  const validImage=/^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(image);
+  if(!name||name.length>120||!['Мужские','Женские','Унисекс'].includes(category)||!Number.isFinite(price)||price<0||price>1000000||note.length>300||!validImage||image.length>2500000) return res.status(400).json({error:'Проверьте данные товара и фотографию (обязательно, до 2,5 МБ после сжатия).'});
+  const r=await pool.query('INSERT INTO products(name,category,price,note,image,active) VALUES($1,$2,$3,$4,$5,TRUE) RETURNING id',[name,category,price,note,image]);
+  res.status(201).json({ok:true,id:r.rows[0].id});
+}catch(e){next(e);}});
 app.put('/api/admin/products/:id',adminOnly,async(req,res,next)=>{try{const id=Number(req.params.id),name=clean(req.body.name),category=clean(req.body.category),price=Number(req.body.price),note=clean(req.body.note),active=Boolean(req.body.active);if(!Number.isInteger(id)||!name||name.length>120||!['Мужские','Женские','Унисекс'].includes(category)||!Number.isFinite(price)||price<0||price>1000000||note.length>300)return res.status(400).json({error:'Проверьте данные товара.'});const r=await pool.query('UPDATE products SET name=$1,category=$2,price=$3,note=$4,active=$5,updated_at=NOW() WHERE id=$6',[name,category,price,note,active,id]);if(!r.rowCount)return res.status(404).json({error:'Товар не найден.'});res.json({ok:true});}catch(e){next(e);}});
 app.get('/api/admin/reviews',adminOnly,async(req,res,next)=>{try{const r=await pool.query('SELECT * FROM reviews ORDER BY created_at DESC LIMIT 300');res.json(r.rows);}catch(e){next(e);}});
 app.patch('/api/admin/reviews/:id',adminOnly,async(req,res,next)=>{try{const approve=Boolean(req.body.approved);await pool.query('UPDATE reviews SET approved=$1 WHERE id=$2',[approve,Number(req.params.id)]);res.json({ok:true});}catch(e){next(e);}});
