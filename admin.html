@@ -1,0 +1,345 @@
+
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#111111">
+<title>CENTERO PERFUME — Admin</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f5f5f5;color:#171717;font-family:Arial,sans-serif}
+header{background:#111;color:#fff;padding:20px;display:flex;align-items:center;justify-content:space-between}
+header h2{margin:0;letter-spacing:2px;font-size:19px}
+header small{color:#aaa}
+main{max-width:1100px;margin:auto;padding:16px}
+button{border:0;border-radius:8px;padding:12px 16px;background:#111;color:white;font-weight:bold;cursor:pointer}
+input,select,textarea{width:100%;padding:12px;border:1px solid #ddd;border-radius:8px;margin:6px 0;font-size:15px;background:white}
+.login{max-width:420px;margin:65px auto;background:white;padding:25px;border-radius:14px}
+.login h2{text-align:center}
+.tabs{display:flex;gap:7px;overflow-x:auto;padding:15px 0}
+.tabs button{white-space:nowrap;background:#ddd;color:#222}
+.tabs button.active{background:#111;color:white}
+.panel{display:none}
+.panel.active{display:block}
+.cards{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}
+.card,.item{background:white;padding:16px;border-radius:12px;margin-bottom:12px;box-shadow:0 2px 10px #00000008}
+.card strong{display:block;font-size:27px;margin-top:8px}
+.muted{color:#777;font-size:13px}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.green{background:#176b3a}
+.red{background:#a51d1d}
+.gray{background:#ddd;color:#111}
+.error{color:#b00020;margin-top:10px}
+.hidden{display:none!important}
+.status{padding:10px;color:#555}
+@media(min-width:700px){.cards{grid-template-columns:repeat(4,1fr)}}
+</style>
+</head>
+<body>
+
+<header>
+ <div>
+  <h2>CENTERO PERFUME</h2>
+  <small>Панель управления</small>
+ </div>
+ <button id="logout" class="hidden">Выйти</button>
+</header>
+
+<main>
+<section id="login" class="login">
+ <h2>Вход администратора</h2>
+ <p class="muted">Доступ защищён серверной сессией.</p>
+ <form id="loginForm">
+  <label>Пароль администратора</label>
+  <input id="password" type="password" required autocomplete="current-password">
+  <button style="width:100%">Войти</button>
+  <div id="loginError" class="error"></div>
+ </form>
+</section>
+
+<section id="dashboard" class="hidden">
+ <nav class="tabs">
+  <button class="active" data-tab="home">Главная</button>
+  <button data-tab="orders">Заказы</button>
+  <button data-tab="products">Товары</button>
+  <button data-tab="reviews">Отзывы</button>
+ </nav>
+
+ <section id="home" class="panel active">
+  <h2>Обзор магазина</h2>
+  <div class="cards">
+   <div class="card">Всего заказов<strong id="totalOrders">—</strong></div>
+   <div class="card">Новые заказы<strong id="newOrders">—</strong></div>
+   <div class="card">Товаров<strong id="totalProducts">—</strong></div>
+   <div class="card">Отзывы на проверке<strong id="pendingReviews">—</strong></div>
+  </div>
+  <p class="muted">Статистика обновляется из базы магазина.</p>
+  <button onclick="refreshAll()">Обновить данные</button>
+ </section>
+
+ <section id="orders" class="panel">
+  <h2>Заказы покупателей</h2>
+  <button onclick="loadOrders()">Обновить заказы</button>
+  <div id="ordersList"></div>
+ </section>
+
+ <section id="products" class="panel">
+  <h2>Товары магазина</h2>
+  <p class="muted">Можно изменять название, категорию, цену за 1 мл и наличие.</p>
+  <button onclick="loadProducts()">Обновить товары</button>
+  <div id="productsList"></div>
+ </section>
+
+ <section id="reviews" class="panel">
+  <h2>Отзывы покупателей</h2>
+  <button onclick="loadReviews()">Обновить отзывы</button>
+  <div id="reviewsList"></div>
+ </section>
+
+ <div id="message" class="status"></div>
+</section>
+</main>
+
+<script>
+const $=id=>document.getElementById(id);
+
+function esc(value){
+ return String(value??'').replace(/[&<>"']/g,c=>({
+  '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'
+ }[c]));
+}
+
+async function api(url,options={}){
+ const response=await fetch(url,{
+  ...options,
+  credentials:'same-origin',
+  headers:{
+   'Content-Type':'application/json',
+   ...(options.headers||{})
+  }
+ });
+ const data=await response.json().catch(()=>({error:'Ошибка ответа сервера'}));
+ if(!response.ok)throw new Error(data.error||'Ошибка запроса');
+ return data;
+}
+
+function message(text){$('message').textContent=text||'';}
+
+function showDashboard(){
+ $('login').classList.add('hidden');
+ $('dashboard').classList.remove('hidden');
+ $('logout').classList.remove('hidden');
+ refreshAll();
+}
+
+$('loginForm').addEventListener('submit',async e=>{
+ e.preventDefault();
+ $('loginError').textContent='';
+ try{
+  await api('/api/admin/login',{
+   method:'POST',
+   body:JSON.stringify({password:$('password').value})
+  });
+  $('password').value='';
+  showDashboard();
+ }catch(err){
+  $('loginError').textContent=err.message;
+ }
+});
+
+$('logout').addEventListener('click',async()=>{
+ try{
+  await api('/api/admin/logout',{method:'POST'});
+ }catch(e){}
+ location.reload();
+});
+
+document.querySelectorAll('[data-tab]').forEach(button=>{
+ button.addEventListener('click',()=>{
+  document.querySelectorAll('[data-tab]').forEach(b=>b.classList.remove('active'));
+  document.querySelectorAll('.panel').forEach(p=>p.classList.remove('active'));
+  button.classList.add('active');
+  $(button.dataset.tab).classList.add('active');
+ });
+});
+
+async function refreshAll(){
+ message('Загружаем данные...');
+ await Promise.all([
+  loadSummary(),loadOrders(),loadProducts(),loadReviews()
+ ]);
+ message('Данные обновлены');
+}
+
+async function loadSummary(){
+ try{
+  const s=await api('/api/admin/summary');
+  $('totalOrders').textContent=s.orders.total;
+  $('newOrders').textContent=s.orders.new;
+  $('totalProducts').textContent=s.products.total;
+  $('pendingReviews').textContent=s.reviews.pending;
+ }catch(e){message(e.message)}
+}
+
+const statuses={
+ new:'Новый',
+ confirmed:'Подтверждён',
+ processing:'В обработке',
+ shipped:'Отправлен',
+ completed:'Завершён',
+ cancelled:'Отменён'
+};
+
+const payments={
+ unpaid:'Не оплачен',
+ paid:'Оплачен',
+ refunded:'Возврат'
+};
+
+async function loadOrders(){
+ try{
+  const list=await api('/api/admin/orders');
+  $('ordersList').innerHTML=list.map(o=>`
+   <article class="item">
+    <h3>${esc(o.order_code)} — ${Number(o.total).toFixed(2)}</h3>
+    <p><b>${esc(o.customer_name)}</b></p>
+    <p>Телефон: ${esc(o.phone)}</p>
+    <p>Доставка: ${esc(o.delivery_method)}</p>
+    <p>Адрес: ${esc(o.address)}</p>
+    <p>Комментарий: ${esc(o.comment)}</p>
+    <p class="muted">${esc(new Date(o.created_at).toLocaleString('ru-RU'))}</p>
+    <p>${(Array.isArray(o.items)?o.items:[]).map(i=>
+     `${esc(i.name)} — ${esc(i.ml)} мл × ${esc(i.qty)}`
+    ).join('<br>')}</p>
+    <div class="row">
+     <select id="status${o.id}">
+      ${Object.entries(statuses).map(([v,n])=>
+       `<option value="${v}" ${o.status===v?'selected':''}>${n}</option>`
+      ).join('')}
+     </select>
+     <select id="payment${o.id}">
+      ${Object.entries(payments).map(([v,n])=>
+       `<option value="${v}" ${o.payment_status===v?'selected':''}>${n}</option>`
+      ).join('')}
+     </select>
+    </div>
+    <button onclick="saveOrder(${o.id})">Сохранить изменения</button>
+   </article>
+  `).join('')||'<p>Заказов пока нет.</p>';
+ }catch(e){$('ordersList').textContent=e.message}
+}
+
+async function saveOrder(id){
+ try{
+  await api('/api/admin/orders/'+id,{
+   method:'PATCH',
+   body:JSON.stringify({
+    status:$('status'+id).value,
+    payment_status:$('payment'+id).value
+   })
+  });
+  message('Заказ обновлён');
+  loadSummary();
+ }catch(e){message(e.message)}
+}
+
+async function loadProducts(){
+ try{
+  const list=await api('/api/admin/products');
+  $('productsList').innerHTML=list.map(p=>`
+   <article class="item">
+    <h3>${esc(p.name)}</h3>
+    <label>Название</label>
+    <input id="name${p.id}" value="${esc(p.name)}">
+    <label>Категория</label>
+    <select id="category${p.id}">
+     ${['Мужские','Женские','Унисекс'].map(c=>
+      `<option value="${c}" ${p.category===c?'selected':''}>${c}</option>`
+     ).join('')}
+    </select>
+    <label>Цена за 1 мл</label>
+    <input id="price${p.id}" type="number" min="0" step="0.01" value="${Number(p.price)}">
+    <label>Описание</label>
+    <input id="note${p.id}" value="${esc(p.note)}">
+    <label>
+     <input id="active${p.id}" type="checkbox" style="width:auto" ${p.active?'checked':''}>
+     Показывать в каталоге
+    </label>
+    <button onclick="saveProduct(${p.id})">Сохранить товар</button>
+   </article>
+  `).join('')||'<p>Товаров пока нет.</p>';
+ }catch(e){$('productsList').textContent=e.message}
+}
+
+async function saveProduct(id){
+ try{
+  await api('/api/admin/products/'+id,{
+   method:'PUT',
+   body:JSON.stringify({
+    name:$('name'+id).value,
+    category:$('category'+id).value,
+    price:Number($('price'+id).value),
+    note:$('note'+id).value,
+    active:$('active'+id).checked
+   })
+  });
+  message('Товар сохранён');
+  loadProducts();
+ }catch(e){message(e.message)}
+}
+
+async function loadReviews(){
+ try{
+  const list=await api('/api/admin/reviews');
+  $('reviewsList').innerHTML=list.map(r=>`
+   <article class="item">
+    <h3>${esc(r.name)} — ${'★'.repeat(Number(r.rating))}</h3>
+    <p>${esc(r.product)}</p>
+    <p>${esc(r.body)}</p>
+    <p>${r.approved?'Опубликован':'Ожидает проверки'}</p>
+    <div class="actions">
+     <button class="green" onclick="approveReview(${r.id},${!r.approved})">
+      ${r.approved?'Снять с публикации':'Одобрить'}
+     </button>
+     <button class="red" onclick="deleteReview(${r.id})">Удалить</button>
+    </div>
+   </article>
+  `).join('')||'<p>Отзывов пока нет.</p>';
+ }catch(e){$('reviewsList').textContent=e.message}
+}
+
+async function approveReview(id,approved){
+ try{
+  await api('/api/admin/reviews/'+id,{
+   method:'PATCH',
+   body:JSON.stringify({approved})
+  });
+  message('Статус отзыва изменён');
+  loadReviews();
+  loadSummary();
+ }catch(e){message(e.message)}
+}
+
+async function deleteReview(id){
+ if(!confirm('Удалить отзыв без возможности восстановления?'))return;
+ try{
+  await api('/api/admin/reviews/'+id,{method:'DELETE'});
+  message('Отзыв удалён');
+  loadReviews();
+  loadSummary();
+ }catch(e){message(e.message)}
+}
+
+(async()=>{
+ try{
+  await api('/api/admin/summary');
+  showDashboard();
+ }catch(e){
+  $('login').classList.remove('hidden');
+ }
+})();
+</script>
+</body>
+</html>
