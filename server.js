@@ -25,7 +25,7 @@ app.set('trust proxy', 1);
 app.use(helmet({ contentSecurityPolicy: false, crossOriginEmbedderPolicy: false }));
 app.use(express.json({ limit: '4mb' }));
 app.use(express.urlencoded({ extended: false, limit: '20kb' }));
-app.use(express.static(publicDir, { etag: true, maxAge: '1h' }));
+app.use(express.static(publicDir, { index: 'CENTERO_PERFUME_index_updated.html', etag: true, maxAge: '1h' }));
 const limiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 100, standardHeaders: 'draft-7', legacyHeaders: false });
 app.use('/api/', limiter);
 const loginLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 8, standardHeaders: 'draft-7', legacyHeaders: false, message: { error: 'Слишком много попыток. Попробуйте позже.' } });
