@@ -25,7 +25,7 @@ app.set('trust proxy', 1);
 app.use(helmet({ contentSecurityPolicy: false, crossOriginEmbedderPolicy: false }));
 app.use(express.json({ limit: '4mb' }));
 app.use(express.urlencoded({ extended: false, limit: '20kb' }));
-app.use(express.static(publicDir, { index: 'CENTERO_PERFUME_index_updated.html', etag: true, maxAge: '1h' }));
+app.use(express.static(publicDir, { etag: true, maxAge: '1h' }));
 const limiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 100, standardHeaders: 'draft-7', legacyHeaders: false });
 app.use('/api/', limiter);
 const loginLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 8, standardHeaders: 'draft-7', legacyHeaders: false, message: { error: 'Слишком много попыток. Попробуйте позже.' } });
@@ -35,6 +35,7 @@ const safeEq = (a,b) => { const x=Buffer.from(String(a)); const y=Buffer.from(St
 const passwordHash = crypto.scryptSync(process.env.ADMIN_PASSWORD, process.env.SESSION_SECRET, 64);
 const clean = v => String(v ?? '').trim();
 const validPhone = v => clean(v).replace(/\D/g,'').length >= 7 && clean(v).replace(/\D/g,'').length <= 15;
+const allowedVolumes = new Set([1,6,10,20,30,50,100]);
 
 async function init(){
   await pool.query(`CREATE SEQUENCE IF NOT EXISTS products_id_seq;
@@ -54,11 +55,16 @@ async function init(){
     product TEXT NOT NULL DEFAULT '', body TEXT NOT NULL, approved BOOLEAN NOT NULL DEFAULT FALSE,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW());
   CREATE TABLE IF NOT EXISTS admin_sessions (
-    token_hash TEXT PRIMARY KEY, expires_at TIMESTAMPTZ NOT NULL, created_at TIMESTAMPTZ NOT NULL DEFAULT NOW());`);
-  const count = await pool.query('SELECT COUNT(*)::int AS n FROM products');
-  if (count.rows[0].n === 0) {
-    const seed = JSON.parse(fs.readFileSync(path.join(__dirname,'catalog.seed.json'),'utf8'));
-    for (const p of seed) await pool.query('INSERT INTO products(id,name,category,price,note,active) VALUES($1,$2,$3,$4,$5,$6) ON CONFLICT(id) DO NOTHING',[p.id,p.name,p.category,p.price,p.note,p.active]);
+    token_hash TEXT PRIMARY KEY, expires_at TIMESTAMPTZ NOT NULL, created_at TIMESTAMPTZ NOT NULL DEFAULT NOW());
+  CREATE TABLE IF NOT EXISTS app_meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);`);
+  const seedState = await pool.query("SELECT value FROM app_meta WHERE key='catalog_seeded'");
+  if (!seedState.rowCount) {
+    const count = await pool.query('SELECT COUNT(*)::int AS n FROM products');
+    if (count.rows[0].n === 0) {
+      const seed = JSON.parse(fs.readFileSync(path.join(__dirname,'catalog.seed.json'),'utf8'));
+      for (const p of seed) await pool.query('INSERT INTO products(id,name,category,price,note,active) VALUES($1,$2,$3,$4,$5,$6) ON CONFLICT(id) DO NOTHING',[p.id,p.name,p.category,p.price,p.note,p.active]);
+    }
+    await pool.query("INSERT INTO app_meta(key,value) VALUES('catalog_seeded','true') ON CONFLICT(key) DO NOTHING");
   }
   await pool.query("SELECT setval('products_id_seq', GREATEST((SELECT last_value FROM products_id_seq), COALESCE((SELECT MAX(id) FROM products),0)+1), false)");
 }
@@ -85,7 +91,7 @@ app.post('/api/orders', async(req,res,next)=>{
   const items=Array.isArray(req.body.items)?req.body.items:[];
   if(!name||name.length>80||!validPhone(phone)||!['Доставка курьером','Самовывоз'].includes(method)|| (method!=='Самовывоз'&&!address)||address.length>300||comment.length>1000||items.length<1||items.length>30) return res.status(400).json({error:'Проверьте имя, телефон, доставку и состав заказа.'});
   let total=0; const lines=[];
-  for(const item of items){const id=Number(item.id),ml=Number(item.ml),qty=Number(item.qty);if(!Number.isInteger(id)||!Number.isInteger(ml)||ml<1||ml>100||!Number.isInteger(qty)||qty<1||qty>50) return res.status(400).json({error:'Некорректная позиция заказа.'});const p=await pool.query('SELECT id,name,category,price FROM products WHERE id=$1 AND active=TRUE',[id]);if(!p.rowCount)return res.status(400).json({error:'Один из товаров больше недоступен.'});const product=p.rows[0],subtotal=Number(product.price)*ml*qty;total+=subtotal;lines.push({id, name:product.name, category:product.category, price_per_ml:Number(product.price), ml, qty, subtotal});}
+  for(const item of items){const id=Number(item.id),ml=Number(item.ml),qty=Number(item.qty);if(!Number.isInteger(id)||!allowedVolumes.has(ml)||!Number.isInteger(qty)||qty<1||qty>50) return res.status(400).json({error:'Некорректная позиция заказа.'});const p=await pool.query('SELECT id,name,category,price FROM products WHERE id=$1 AND active=TRUE',[id]);if(!p.rowCount)return res.status(400).json({error:'Один из товаров больше недоступен.'});const product=p.rows[0],subtotal=Number(product.price)*ml*qty;total+=subtotal;lines.push({id, name:product.name, category:product.category, price_per_ml:Number(product.price), ml, qty, subtotal});}
   const code='CP-'+crypto.randomBytes(4).toString('hex').toUpperCase();
   const r=await pool.query(`INSERT INTO orders(order_code,customer_name,phone,delivery_method,address,comment,items,total) VALUES($1,$2,$3,$4,$5,$6,$7,$8) RETURNING order_code,created_at`,[code,name,phone,method,address,comment,JSON.stringify(lines),total]);
   res.status(201).json({ok:true,orderCode:r.rows[0].order_code,total,items:lines});
@@ -98,6 +104,7 @@ app.post('/api/admin/logout',adminOnly,async(req,res,next)=>{try{const token=req
 app.get('/api/admin/summary',adminOnly,async(req,res,next)=>{try{const [orders,products,reviews]=await Promise.all([pool.query('SELECT COUNT(*)::int AS total,COUNT(*) FILTER(WHERE status=\'new\')::int AS new FROM orders'),pool.query('SELECT COUNT(*)::int AS total FROM products'),pool.query('SELECT COUNT(*)::int AS pending FROM reviews WHERE approved=FALSE')]);res.json({orders:orders.rows[0],products:products.rows[0],reviews:reviews.rows[0]});}catch(e){next(e);}});
 app.get('/api/admin/orders',adminOnly,async(req,res,next)=>{try{const r=await pool.query('SELECT id,order_code,customer_name,phone,delivery_method,address,comment,items,total,status,payment_status,created_at FROM orders ORDER BY created_at DESC LIMIT 300');res.json(r.rows);}catch(e){next(e);}});
 app.patch('/api/admin/orders/:id',adminOnly,async(req,res,next)=>{try{const status=clean(req.body.status),payment=clean(req.body.payment_status);if(!['new','confirmed','processing','shipped','completed','cancelled'].includes(status)||!['unpaid','paid','refunded'].includes(payment))return res.status(400).json({error:'Недопустимый статус.'});await pool.query('UPDATE orders SET status=$1,payment_status=$2 WHERE id=$3',[status,payment,Number(req.params.id)]);res.json({ok:true});}catch(e){next(e);}});
+app.delete('/api/admin/orders/:id',adminOnly,async(req,res,next)=>{try{const id=Number(req.params.id);if(!Number.isInteger(id)||id<1)return res.status(400).json({error:'Некорректный номер заказа.'});const r=await pool.query('DELETE FROM orders WHERE id=$1 RETURNING id',[id]);if(!r.rowCount)return res.status(404).json({error:'Заказ не найден.'});res.json({ok:true});}catch(e){next(e);}});
 app.get('/api/admin/products',adminOnly,async(req,res,next)=>{try{const r=await pool.query('SELECT * FROM products ORDER BY id');res.json(r.rows);}catch(e){next(e);}});
 app.post('/api/admin/products',adminOnly,async(req,res,next)=>{try{
   const name=clean(req.body.name),category=clean(req.body.category),price=Number(req.body.price),note=clean(req.body.note),image=clean(req.body.image);
@@ -107,6 +114,7 @@ app.post('/api/admin/products',adminOnly,async(req,res,next)=>{try{
   res.status(201).json({ok:true,id:r.rows[0].id});
 }catch(e){next(e);}});
 app.put('/api/admin/products/:id',adminOnly,async(req,res,next)=>{try{const id=Number(req.params.id),name=clean(req.body.name),category=clean(req.body.category),price=Number(req.body.price),note=clean(req.body.note),active=Boolean(req.body.active);if(!Number.isInteger(id)||!name||name.length>120||!['Мужские','Женские','Унисекс'].includes(category)||!Number.isFinite(price)||price<0||price>1000000||note.length>300)return res.status(400).json({error:'Проверьте данные товара.'});const r=await pool.query('UPDATE products SET name=$1,category=$2,price=$3,note=$4,active=$5,updated_at=NOW() WHERE id=$6',[name,category,price,note,active,id]);if(!r.rowCount)return res.status(404).json({error:'Товар не найден.'});res.json({ok:true});}catch(e){next(e);}});
+app.delete('/api/admin/products/:id',adminOnly,async(req,res,next)=>{try{const id=Number(req.params.id);if(!Number.isInteger(id)||id<1)return res.status(400).json({error:'Некорректный номер товара.'});const r=await pool.query('DELETE FROM products WHERE id=$1 RETURNING id',[id]);if(!r.rowCount)return res.status(404).json({error:'Товар не найден.'});res.json({ok:true});}catch(e){next(e);}});
 app.get('/api/admin/reviews',adminOnly,async(req,res,next)=>{try{const r=await pool.query('SELECT * FROM reviews ORDER BY created_at DESC LIMIT 300');res.json(r.rows);}catch(e){next(e);}});
 app.patch('/api/admin/reviews/:id',adminOnly,async(req,res,next)=>{try{const approve=Boolean(req.body.approved);await pool.query('UPDATE reviews SET approved=$1 WHERE id=$2',[approve,Number(req.params.id)]);res.json({ok:true});}catch(e){next(e);}});
 app.delete('/api/admin/reviews/:id',adminOnly,async(req,res,next)=>{try{await pool.query('DELETE FROM reviews WHERE id=$1',[Number(req.params.id)]);res.json({ok:true});}catch(e){next(e);}});
