@@ -8,12 +8,12 @@
 <meta name="description" content="CENTERO PERFUME — мужские, женские и унисекс ароматы. Заказ в Грозном.">
 <style>
 :root{color-scheme:dark;--black:#080808;--ink:#111;--silver:#c9c9c9;--silver2:#929292;--line:#393939;--white:#f4f4f4}
-html{background-color:#080808}
+html{background-color:#080808;overflow-x:hidden}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}html{scroll-behavior:smooth;-webkit-text-size-adjust:100%;text-size-adjust:100%}
 button,a,select,input{touch-action:manipulation}
 button{-webkit-appearance:none;appearance:none}
 dialog[open]{position:fixed;inset:0;margin:auto;max-height:92vh;overflow-y:auto;overscroll-behavior:contain}
-@supports not selector(dialog::backdrop){dialog[open]{box-shadow:0 0 0 100vmax rgba(0,0,0,.78)}}body{margin:0;background-color:#080808;background:
+@supports not selector(dialog::backdrop){dialog[open]{box-shadow:0 0 0 100vmax rgba(0,0,0,.78)}}body{margin:0;min-width:0;max-width:100%;overflow-x:hidden;background-color:#080808;background:
 radial-gradient(ellipse at 86% 12%,rgba(190,190,190,.13),transparent 25%),
 radial-gradient(ellipse at 8% 42%,rgba(130,130,130,.10),transparent 27%),
 linear-gradient(132deg,#050505 0%,#171717 44%,#080808 68%,#1b1b1b 100%);
@@ -22,7 +22,7 @@ body:before{content:"";position:fixed;inset:0;pointer-events:none;z-index:-1;bac
 linear-gradient(145deg,transparent 0 42%,rgba(210,210,210,.08) 42.2%,transparent 43.1%),
 linear-gradient(325deg,transparent 0 76%,rgba(210,210,210,.06) 76.2%,transparent 77%),
 radial-gradient(ellipse at 95% 95%,rgba(210,210,210,.08),transparent 32%);opacity:.9}
-a{color:inherit;text-decoration:none}button,input{font:inherit}.wrap{width:min(1160px,calc(100% - 40px));margin:auto}
+a{color:inherit;text-decoration:none}button,input{font:inherit}.wrap{width:min(1160px,calc(100% - 40px));max-width:100%;min-width:0;margin-inline:auto}
 header{position:sticky;top:0;z-index:20;background:#080808ed;backdrop-filter:blur(14px);border-bottom:1px solid #292929}
 .nav{height:82px;display:flex;align-items:center;justify-content:space-between;gap:20px}
 .logo{display:flex;align-items:center;gap:12px}.mark{width:42px;height:42px;position:relative;border:1px solid #bdbdbd;border-radius:50%;display:grid;place-items:center;color:#eee;font:26px Georgia,serif}.mark:after{content:"✦";position:absolute;font:14px Georgia,serif;left:15px;top:11px;text-shadow:0 0 7px #fff}
@@ -39,7 +39,7 @@ header{position:sticky;top:0;z-index:20;background:#080808ed;backdrop-filter:blu
 .eyebrow{display:inline-block;font-size:13px;font-weight:700;letter-spacing:.16em;color:#f4f4f4;text-transform:uppercase;background:linear-gradient(135deg,#242424,#101010);border:1px solid #a9a9a9;border-radius:4px;padding:11px 15px;margin-bottom:8px;box-shadow:0 0 18px rgba(201,201,201,.13)}
 h1{font:clamp(44px,6.6vw,82px)/.98 Georgia,serif;font-weight:400;letter-spacing:.07em;margin:22px 0}
 h1 span{display:block;color:#a8a8a8;font-size:.72em;letter-spacing:.14em;margin-top:12px}
-.hero p{max-width:none;width:100%;color:#b1b1b1;font-size:15px;margin:25px 0 30px}
+.hero p{max-width:470px;color:#b1b1b1;font-size:15px;margin:25px 0 30px}
 .actions{display:flex;gap:12px;flex-wrap:wrap}
 .visual{height:470px;position:relative;display:grid;place-items:center;overflow:hidden;background:radial-gradient(ellipse at 60% 48%,#515151 0,#202020 36%,#090909 72%);border:1px solid #555}
 .visual:before{content:"";position:absolute;width:420px;height:420px;border:1px solid #aaa;border-radius:50%;opacity:.28;transform:translate(25px,10px)}
@@ -51,12 +51,12 @@ h1 span{display:block;color:#a8a8a8;font-size:.72em;letter-spacing:.14em;margin-
 .visual-label{position:absolute;bottom:22px;z-index:2;color:#c6c6c6;font:11px Georgia,serif;letter-spacing:.36em}
 .ribbon{border-block:1px solid #393939;padding:19px 0;text-align:center;color:#d0d0d0;font:clamp(15px,2.4vw,21px) Georgia,serif;letter-spacing:.05em}
 .ribbon span{color:#999;margin:0 14px}
-section{padding:76px 0}.head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:end;gap:25px;margin-bottom:28px}.head h2{font:42px Georgia,serif;font-weight:400;margin:8px 0 0}.head p{max-width:none;width:100%;color:#999;font-size:13px;margin:0}
+section{padding:76px 0}.head{display:flex;justify-content:space-between;align-items:end;gap:25px;margin-bottom:28px}.head h2{font:42px Georgia,serif;font-weight:400;margin:8px 0 0}.head p{max-width:400px;color:#999;font-size:13px;margin:0}
 .filters{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:22px}.filter{border:1px solid #555;background:transparent;color:#ccc;padding:9px 15px;border-radius:0;font-size:11px;letter-spacing:.08em;cursor:pointer}.filter.active{background:#d1d1d1;color:#111;border-color:#d1d1d1}.search{margin-left:auto;background:#111;border:1px solid #555;color:#fff;padding:10px 13px;min-width:210px;outline:none}
-.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}.card{background:#101010;border:1px solid #343434;padding:12px;transition:.25s}.card:hover{border-color:#aaa;transform:translateY(-3px)}
+.grid{display:grid;width:100%;max-width:100%;min-width:0;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}.card{width:100%;min-width:0;max-width:100%;overflow-wrap:anywhere;background:#101010;border:1px solid #343434;padding:12px;transition:.25s}.card:hover{border-color:#aaa;transform:translateY(-3px)}
 .product-image{height:225px;background:radial-gradient(ellipse at 50% 45%,#555,#171717 64%,#090909);display:grid;place-items:center;position:relative;overflow:hidden}.product-image img{height:95%;max-width:90%;object-fit:contain;filter:drop-shadow(0 12px 20px #000)}
 .fake-bottle{width:83px;height:132px;border:1px solid #c3c3c3;border-radius:13px 13px 8px 8px;background:linear-gradient(100deg,#7778,#101010 45%,#aaa8);box-shadow:0 18px 30px #000;position:relative}.fake-bottle:before{content:"";position:absolute;width:38px;height:24px;left:21px;top:-25px;border:1px solid #bbb;background:linear-gradient(90deg,#777,#111,#aaa)}.fake-bottle:after{content:"✦";position:absolute;top:46px;left:32px;color:#ddd;font-size:18px}
-.info{padding:15px 3px 4px}.category{color:#aaa;font-size:9px;letter-spacing:.25em;text-transform:uppercase}.info h3{font:22px Georgia,serif;font-weight:400;margin:7px 0}.info p{font-size:12px;color:#999;min-height:34px;margin:0 0 13px}.bottom{display:flex;justify-content:space-between;align-items:center;gap:8px}.price{font-size:14px;color:#eee}.note{border:1px solid #444;color:#999;padding:13px 15px;font-size:11px;margin-top:18px}
+.info{min-width:0;padding:15px 3px 4px}.category{color:#aaa;font-size:9px;letter-spacing:.25em;text-transform:uppercase}.info h3{min-width:0;overflow-wrap:anywhere;font:22px Georgia,serif;font-weight:400;margin:7px 0}.info p{font-size:12px;color:#999;min-height:34px;margin:0 0 13px}.bottom{display:flex;justify-content:space-between;align-items:center;gap:8px}.price{font-size:14px;color:#eee}.note{border:1px solid #444;color:#999;padding:13px 15px;font-size:11px;margin-top:18px}
 .catalog-shortcuts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:16px}
 .shortcut-btn{min-width:0;padding:13px 8px;letter-spacing:.08em;text-align:center;white-space:nowrap;border-color:#666;background:linear-gradient(180deg,#171717,#090909);color:#e5e5e5}
 .shortcut-btn span{color:#c8c8c8;font-size:15px;line-height:1}
@@ -99,16 +99,16 @@ dialog{background:#111;color:#eee;border:1px solid #777;width:min(560px,calc(100
 .toast button{background:transparent;border:1px solid #777;color:#ddd;padding:6px 10px;font-size:11px;letter-spacing:.06em;text-transform:uppercase;cursor:pointer}
 .toast button:hover{background:#ddd;color:#111}
 header.scrolled{background:#080808f2}
-@media(max-width:760px){.wrap{width:calc(100% - 28px)}.brand-visual{height:330px;padding:15px}.brand-visual img{width:90%;max-height:85%;}.nav{height:70px}.links{display:none}.nav-actions .social-mini{display:none}.brand{font-size:16px}.hero{grid-template-columns:1fr;gap:30px;padding:55px 0 42px;min-height:auto}.visual{height:350px}.hero p{font-size:14px}.head{display:block}.head p{margin-top:12px}.head h2{font-size:35px}.grid{grid-template-columns:repeat(2,1fr);gap:10px}.product-image{height:175px}.manifesto{grid-template-columns:1fr;gap:24px}.steps{grid-template-columns:1fr}.delivery-grid{grid-template-columns:1fr}section{padding:55px 0}.search{margin:4px 0 0;width:100%}.cartfloat{bottom:16px;right:14px;padding:12px 14px}}
+@media(max-width:760px){.wrap{width:calc(100% - 28px)}.brand-visual{height:330px;padding:15px}.brand-visual img{width:90%;max-height:85%;}.nav{height:70px}.links{display:none}.nav-actions .social-mini{display:none}.brand{font-size:16px}.hero{grid-template-columns:1fr;gap:30px;padding:55px 0 42px;min-height:auto}.visual{height:350px}.hero p{font-size:14px}.head{display:block}.head p{margin-top:12px}.head h2{font-size:35px}.grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.product-image{height:175px}.manifesto{grid-template-columns:1fr;gap:24px}.steps{grid-template-columns:1fr}.delivery-grid{grid-template-columns:1fr}section{padding:55px 0}.search{margin:4px 0 0;width:100%}.cartfloat{bottom:16px;right:14px;padding:12px 14px}}
 @media(max-width:390px){.grid{grid-template-columns:1fr}.product-image{height:220px}.hero h1{font-size:43px}.catalog-shortcuts{gap:6px}.shortcut-btn{font-size:8px;padding:12px 3px;letter-spacing:.02em;gap:4px}}
 
 .catalog-product-photo{width:94%;height:94%;object-fit:contain;padding:7px;box-sizing:border-box;filter:drop-shadow(0 12px 20px #000)}
 dialog .btn{min-height:48px;cursor:pointer}dialog .actions{display:flex;flex-wrap:wrap;gap:9px}
 
 
-.ml-picker{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:14px 0 6px;padding:10px 12px;border:1px solid #555;border-radius:12px;background:#111}
+.ml-picker{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0;max-width:100%;margin:14px 0 6px;padding:10px 12px;border:1px solid #555;border-radius:12px;background:#111}
 .ml-picker label{font-size:13px;color:#c9c9c9}
-.ml-picker select{min-width:105px;background:#080808;color:#f4f4f4;border:1px solid #a88b58;border-radius:8px;padding:9px 10px;font:inherit}
+.ml-picker select{min-width:0;max-width:52%;background:#080808;color:#f4f4f4;border:1px solid #a88b58;border-radius:8px;padding:9px 10px;font:inherit}
 .unit-price{font-size:12px;color:#c9a66b;margin:4px 0 8px}
 .catalog-product-photo{width:100%;height:100%;object-fit:cover;display:block}
 </style><!-- CENTERO PERFUME: optimized build; local-only features clearly identified --></head>
